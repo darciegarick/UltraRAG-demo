@@ -1,0 +1,76 @@
+retriever:
+  # ========== 1. 模型配置（已适配 CPU 环境）==========
+  model_name_or_path: Qwen/Qwen3-Embedding-0.6B  
+  backend: openai # 指定使用 OpenAI 兼容的 API 后端
+
+  # ========== 2. 后端详细配置 ==========
+  backend_configs:
+    infinity:
+      bettertransformer: false
+      pooling_method: auto
+      model_warmup: false
+      trust_remote_code: true
+    sentence_transformers:
+      trust_remote_code: true
+      sentence_transformers_encode:
+        normalize_embeddings: true   # 建议改为 true，便于内积检索
+        encode_chunk_size: 256
+        q_prompt_name: query
+        psg_prompt_name: document
+        psg_task: null
+        q_task: null
+    openai:
+      model_name: text-embedding-v1  # 阿里云百炼 向量大模型
+      base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api_key: ''
+      concurrency: 8
+    bm25:
+      lang: en
+      save_path: index/bm25
+  
+  # ========== 3. 推理参数（CPU 环境优化）==========
+  batch_size: 8  # CPU 推理建议 ≤ 8，避免内存峰值
+
+  # ========== 4. 语料库配置 ==========
+  # 语料库文件路径,jsonl文件格式，每行是一个 JSON 对象，必须包含 "content" 字段（存放文档正文）
+  # 例：{"id": "doc1", "content": "UltraRAG is a framework..."}
+  corpus_path: data/corpus_example.jsonl
+  # 指定使用的 GPU 编号（由于我的服务器没有GPU处理器，此行值为''，无 GPU 环境保留此配置会报错）
+  gpu_ids: ''
+  is_multimodal: false
+  
+  # ========== 5. 索引后端配置 ==========
+  index_backend: faiss
+  index_backend_configs:
+    faiss:
+      index_use_gpu: false  # FAISS 是否使用 GPU 加速检索; 必须改为 false。FAISS 会自动回退到 CPU 版本（faiss-cpu 库），运行稳定。
+      # 分块建库的阈值。当语料库过大（如超过 100 万条），一次性建库可能撑爆内存。框架会每 30000 条数据切一块，分批次喂给 FAISS。
+      index_chunk_size: 30000 
+      # FAISS 索引保存路径
+      index_path: index/index.index # 当前项目根目录下的一个文件夹，专门存放索引相关文件 (表示这是一个向量索引的二进制文件) 
+    # milvus:
+    #   uri: index/milvus_demo.db
+    #   token: null
+    #   id_field_name: id
+    #   vector_field_name: vector
+    #   text_field_name: contents
+    #   id_max_length: 64
+    #   text_max_length: 60000
+    #   metric_type: IP
+    #   index_params:
+    #     index_type: AUTOINDEX
+    #     metric_type: IP
+    #   search_params:
+    #     metric_type: IP
+    #     params: {}
+    #   index_chunk_size: 1000
+
+  # ========== 6. 集合与元数据 ==========
+  collection_name: wiki
+  is_demo: false
+
+  # ========== 7. 缓存与持久化 ==========
+  # 向量缓存路径
+  embedding_path: embedding/embedding_test.npy
+  # 如果启用 overwrite: false 且该文件已存在，会跳过耗时的 Embedding 计算，直接加载这个 .npy 文件
+  overwrite: false

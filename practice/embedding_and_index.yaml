@@ -1,0 +1,9 @@
+# MCP Server
+servers:
+  retriever: servers/retriever  # 注册了一个 名为 retriever 的 Server
+
+# MCP Client Pipeline
+pipeline:
+- retriever.retriever_init   # 挂载模型，准备编码器环境
+- retriever.retriever_embed  # 将语料库文本转换为计算机能计算的浮点数向量
+- retriever.retriever_index  # 将上一步生成的无序向量堆，构建成一种空间索引数据结构（以便在亚毫秒级时间内找到最近的邻居。）
