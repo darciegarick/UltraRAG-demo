@@ -1,0 +1,82 @@
+benchmark:                                              # 定义了要评测的数据集及其加载方式
+  benchmark:
+    name: nq                                            # 数据集名称标识 
+    path: data/sample_nq_10.jsonl                       # 数据文件路径
+    key_map:                                            # 字段映射：将数据集原始字段名映射到框架内部使用的标准名称
+      q_ls: question                                    # 将原始的 "golden_answers" 字段当作标准答案列表 (Ground Truth List) 使用
+      gt_ls: golden_answers                             # 将原始的 "question" 字段当作问题列表 (Question List) 使用
+    shuffle: false                                      # 是否打乱数据顺序
+    seed: 42                                            # 随机种子，用于 shuffle 的复现性
+    limit: -1                                           # 限制评测数据条数，-1 表示全量评测，设为 10 则只跑前10条用于快速测试
+retriever:
+  model_name_or_path: Qwen/Qwen3-Embedding-0.6B  
+  backend: openai # 指定使用 OpenAI 兼容的 API 后端
+  backend_configs:
+    infinity:
+      bettertransformer: false
+      pooling_method: auto
+      model_warmup: false
+      trust_remote_code: true
+    sentence_transformers:
+      trust_remote_code: true
+      sentence_transformers_encode:
+        normalize_embeddings: true   # 建议改为 true，便于内积检索
+        encode_chunk_size: 256
+        q_prompt_name: query
+        psg_prompt_name: document
+        psg_task: null
+        q_task: null
+    openai:
+      model_name: text-embedding-v1  # 阿里云百炼 向量大模型
+      base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api_key: ''
+      concurrency: 8
+    bm25:
+      lang: en
+      save_path: index/bm25
+  batch_size: 8
+  corpus_path: data/corpus_example.jsonl
+  gpu_ids: ''
+  is_multimodal: false
+  index_backend: faiss
+  index_backend_configs:
+    faiss:
+      index_use_gpu: false
+      index_chunk_size: 30000
+      index_path: index/index.index
+  is_demo: false
+  collection_name: wiki
+  top_k: 5
+  query_instruction: ''
+generation:
+  backend: openai  # 关键修改：后端从 vllm 切换为 openai 兼容模式
+  backend_configs: 
+    openai:
+      model_name: qwen-math-turbo
+      base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api_key: ''
+      concurrency: 8       # 并发请求数，可根据API限流调整
+      retries: 3           # 失败重试次数
+      base_delay: 1.0      # 重试基础延迟
+  sampling_params:
+    temperature: 0.7
+    top_p: 0.8
+    max_tokens: 2048
+  extra_params:
+    chat_template_kwargs:
+      enable_thinking: false
+  system_prompt: ''
+prompt:
+  template: prompt/qa_rag_boxed.jinja
+custom: {}  
+evaluation:
+  metrics:
+  - acc        # 准确率 (完全匹配)
+  - f1         # F1 分数 (词级别重叠)
+  - em         # Exact Match (精确匹配，通常与 acc 同义或处理细节不同)
+  - coverem    # Covered Exact Match (可能指答案包含在预测中即算对)
+  - stringem   # String Exact Match (字符串严格匹配)
+  - rouge-1    # ROUGE-1 (Unigram 召回)
+  - rouge-2    # ROUGE-2 (Bigram 召回)
+  - rouge-l    # ROUGE-L (最长公共子序列)
+  save_path: output/evaluate_results.json  # 结果保存路径

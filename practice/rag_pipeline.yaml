@@ -1,0 +1,20 @@
+# MCP Server  
+# 读取数据 → 2. 初始化检索器并搜索 → 3. 启动 LLM 服务 → 4. 拼接 Prompt → 5. 生成回答 → 6. 提取结果 → 7. 评测性能。
+servers:
+  benchmark: servers/benchmark    # 基准测试服务：负责加载、读取评测数据
+  retriever: servers/retriever    # 检索服务：负责向量初始化、索引构建和检索
+  prompt: servers/prompt          # 提示词服务：负责构建特定任务的 Prompt 模板
+  generation: servers/generation  # 生成服务：负责加载大语言模型并执行推理
+  evaluation: servers/evaluation  # 评估服务：负责计算 Recall、BLEU、Accuracy 等指标
+  custom: servers/custom          # 自定义服务：扩展接口，用于执行特定逻辑（如结果解析）
+
+# MCP Client Pipeline
+pipeline:
+- benchmark.get_data                  # 获取数据：从数据集中读取待评测的 Query 和标准答案
+- retriever.retriever_init            # 检索初始化：加载文档向量库或初始化搜索引擎
+- retriever.retriever_search          # 执行检索：根据 Query 召回 Top-K 相关文档片段
+- generation.generation_init          # 模型初始化：加载 LLM 模型权重或连接 API 接口
+- prompt.qa_rag_boxed                 # 构建 Prompt：将检索到的上下文与问题组合，生成带特定格式要求的 Prompt（boxed 通常指答案需放入 \boxed{} 数学格式中，常见于数学推理评测）
+- generation.generate                 # 生成回答：LLM 基于 Prompt 生成推理过程和最终答案
+- custom.output_extract_from_boxed    # 自定义提取：从生成结果中提取 \boxed{} 内的文本作为最终预测答案（处理模型输出的冗余文本）
+- evaluation.evaluate                 # 评估打分：将提取出的预测答案与标准答案比对，计算评测指标
